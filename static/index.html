@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>O2C Context Graph</title>
+  <script src="https://unpkg.com/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4efe7;
+      --panel: rgba(255,255,255,0.9);
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --accent: #c25b2a;
+      --accent-dark: #8f3e18;
+      --line: #e5d9ca;
+      --shadow: 0 14px 40px rgba(43, 30, 15, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(194,91,42,0.16), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(77,124,89,0.18), transparent 30%),
+        linear-gradient(135deg, #f7f1e8, #eee2cf);
+      min-height: 100vh;
+    }
+    .page {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 24px;
+      margin-bottom: 18px;
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(2rem, 4vw, 3.3rem);
+      line-height: 0.95;
+      letter-spacing: -0.03em;
+    }
+    .hero p {
+      margin: 10px 0 0;
+      color: var(--muted);
+      max-width: 720px;
+      font-size: 1rem;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.2fr 0.95fr;
+      gap: 18px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.65);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .panel-head h2 {
+      margin: 0;
+      font-size: 1.1rem;
+      letter-spacing: 0.01em;
+    }
+    .trace-controls, .chat-controls {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input, select, button, textarea {
+      font: inherit;
+    }
+    input, select, textarea {
+      border: 1px solid #d7c5b1;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.92);
+      color: var(--ink);
+      padding: 10px 12px;
+    }
+    input, select {
+      min-height: 42px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      resize: vertical;
+    }
+    button {
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      color: white;
+      padding: 11px 18px;
+      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    button.secondary {
+      background: #ebe0d3;
+      color: var(--ink);
+    }
+    #cy {
+      height: 560px;
+      width: 100%;
+      background:
+        linear-gradient(rgba(194,91,42,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(194,91,42,0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .info {
+      padding: 14px 20px 20px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      min-height: 76px;
+    }
+    .chat-body {
+      padding: 18px 20px 22px;
+      display: grid;
+      gap: 12px;
+    }
+    .answer-box, .debug-box {
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(246, 241, 234, 0.9);
+      border: 1px solid var(--line);
+      white-space: pre-wrap;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .debug-box {
+      max-height: 260px;
+      overflow: auto;
+      font-size: 0.84rem;
+    }
+    .status {
+      color: var(--muted);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 0.9rem;
+    }
+    @media (max-width: 980px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      #cy {
+        height: 420px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <div>
+        <h1>Order-to-Cash<br>Context Graph</h1>
+        <p>Ask questions in natural language, inspect entity traces, and explore how customers, orders, deliveries, billing documents, payments, and products connect inside the dataset.</p>
+      </div>
+      <div class="status" id="healthStatus">Checking API...</div>
+    </section>
+
+    <section class="layout">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Graph Explorer</h2>
+          <span class="status" id="graphStatus">No graph loaded</span>
+        </div>
+        <div class="trace-controls">
+          <select id="entityType">
+            <option value="customer">Customer</option>
+            <option value="order">Order</option>
+            <option value="delivery">Delivery</option>
+            <option value="billing">Billing</option>
+            <option value="payment">Payment</option>
+            <option value="product">Product</option>
+          </select>
+          <input id="entityId" placeholder="Enter entity ID">
+          <button id="loadTraceBtn">Load Trace</button>
+          <button class="secondary" id="fitBtn">Fit Graph</button>
+        </div>
+        <div id="cy"></div>
+        <div class="info" id="graphInfo">Use the controls above or submit a chat query to load a related trace automatically.</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Chat Interface</h2>
+          <span class="status" id="chatStatus">Ready</span>
+        </div>
+        <div class="chat-controls">
+          <textarea id="chatQuery" placeholder="Example: Trace the full flow for order 740598&#10;Example: Show payment details for billing document 90504298&#10;Example: Which products are associated with the highest number of billing documents?"></textarea>
+          <button id="askBtn">Ask</button>
+        </div>
+        <div class="chat-body">
+          <div class="answer-box" id="answerBox">Your grounded answer will appear here.</div>
+          <div class="debug-box" id="debugBox">Planner and execution details will appear here for debugging.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const cy = cytoscape({
+      container: document.getElementById('cy'),
+      elements: [],
+      style: [
+        {
+          selector: 'node',
+          style: {
+            'background-color': '#c25b2a',
+            'label': 'data(label)',
+            'color': '#1f2937',
+            'text-wrap': 'wrap',
+            'text-max-width': '110px',
+            'text-valign': 'bottom',
+            'text-margin-y': 8,
+            'font-size': 11,
+            'width': 34,
+            'height': 34,
+            'border-width': 2,
+            'border-color': '#fff7ef'
+          }
+        },
+        { selector: 'node[type="customer"]', style: { 'background-color': '#c25b2a' } },
+        { selector: 'node[type="order"]', style: { 'background-color': '#4b6a88' } },
+        { selector: 'node[type="delivery"]', style: { 'background-color': '#5f8c61' } },
+        { selector: 'node[type="billing"]', style: { 'background-color': '#8a5e9e' } },
+        { selector: 'node[type="payment"]', style: { 'background-color': '#8b7b2d' } },
+        { selector: 'node[type="product"]', style: { 'background-color': '#9b4f58' } },
+        {
+          selector: 'edge',
+          style: {
+            'curve-style': 'bezier',
+            'width': 2.2,
+            'line-color': '#b69d83',
+            'target-arrow-color': '#b69d83',
+            'target-arrow-shape': 'triangle',
+            'label': 'data(label)',
+            'font-size': 9,
+            'color': '#6b7280',
+            'text-background-color': '#fffaf5',
+            'text-background-opacity': 1,
+            'text-background-padding': 2
+          }
+        }
+      ],
+      layout: { name: 'grid' }
+    });
+
+    const healthStatus = document.getElementById('healthStatus');
+    const graphStatus = document.getElementById('graphStatus');
+    const graphInfo = document.getElementById('graphInfo');
+    const chatStatus = document.getElementById('chatStatus');
+    const answerBox = document.getElementById('answerBox');
+    const debugBox = document.getElementById('debugBox');
+    const entityType = document.getElementById('entityType');
+    const entityId = document.getElementById('entityId');
+    const chatQuery = document.getElementById('chatQuery');
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        healthStatus.textContent = data.status === 'ok' ? 'API healthy' : 'API issue';
+      } catch {
+        healthStatus.textContent = 'API unreachable';
+      }
+    }
+
+    function renderGraph(graphData) {
+      if (!graphData || !graphData.nodes) {
+        graphStatus.textContent = 'No graph data';
+        return;
+      }
+
+      const elements = [];
+      for (const node of graphData.nodes) {
+        elements.push({
+          group: 'nodes',
+          data: {
+            id: node.id,
+            label: node.label,
+            type: node.type
+          }
+        });
+      }
+
+      for (const edge of graphData.edges || []) {
+        elements.push({
+          group: 'edges',
+          data: {
+            id: `${edge.source}-${edge.target}-${edge.relation}`,
+            source: edge.source,
+            target: edge.target,
+            label: edge.relation
+          }
+        });
+      }
+
+      cy.elements().remove();
+      cy.add(elements);
+      cy.layout({
+        name: 'cose',
+        animate: true,
+        fit: true,
+        padding: 30,
+        nodeRepulsion: 450000,
+        idealEdgeLength: 120
+      }).run();
+
+      graphStatus.textContent = `${graphData.nodes.length} nodes / ${(graphData.edges || []).length} edges`;
+      graphInfo.textContent = `Trace start: ${graphData.start_node?.type || 'unknown'} ${graphData.start_node?.id || ''}`;
+    }
+
+    async function loadTrace(type, id) {
+      if (!type || !id) return;
+      graphStatus.textContent = 'Loading trace...';
+      try {
+        const res = await fetch(`/trace/${encodeURIComponent(type)}/${encodeURIComponent(id)}`);
+        const data = await res.json();
+        if (data.found === false || data.available === false) {
+          graphStatus.textContent = 'Trace unavailable';
+          graphInfo.textContent = data.message || 'No graph found';
+          cy.elements().remove();
+          return;
+        }
+        renderGraph(data);
+      } catch (err) {
+        graphStatus.textContent = 'Trace failed';
+        graphInfo.textContent = 'Could not load graph trace.';
+      }
+    }
+
+    function extractTraceTarget(payload) {
+      if (!payload) return null;
+
+      if (payload.plan?.steps?.length) {
+        for (const step of payload.plan.steps) {
+          const p = step.parameters || {};
+          if (p.customer_id) return { type: 'customer', id: p.customer_id };
+          if (p.order_id) return { type: 'order', id: p.order_id };
+          if (p.delivery_id) return { type: 'delivery', id: p.delivery_id };
+          if (p.billing_document_id) return { type: 'billing', id: p.billing_document_id };
+          if (p.accounting_document_id) return { type: 'payment', id: p.accounting_document_id };
+          if (p.product_id) return { type: 'product', id: p.product_id };
+        }
+      }
+
+      return null;
+    }
+
+    async function askQuestion() {
+      const query = chatQuery.value.trim();
+      if (!query) return;
+
+      chatStatus.textContent = 'Thinking...';
+      answerBox.textContent = 'Working on your question...';
+      debugBox.textContent = '';
+
+      try {
+        const res = await fetch('/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query })
+        });
+        const data = await res.json();
+
+        answerBox.textContent = data.answer || 'No answer returned.';
+        debugBox.textContent = JSON.stringify({
+          plan: data.plan,
+          execution_result: data.execution_result
+        }, null, 2);
+        chatStatus.textContent = 'Complete';
+
+        const target = extractTraceTarget(data);
+        if (target) {
+          entityType.value = target.type;
+          entityId.value = target.id;
+          loadTrace(target.type, target.id);
+        }
+      } catch (err) {
+        answerBox.textContent = 'The chat request failed. Check API key, model settings, and backend logs.';
+        chatStatus.textContent = 'Failed';
+      }
+    }
+
+    document.getElementById('askBtn').addEventListener('click', askQuestion);
+    document.getElementById('loadTraceBtn').addEventListener('click', () => {
+      loadTrace(entityType.value, entityId.value.trim());
+    });
+    document.getElementById('fitBtn').addEventListener('click', () => cy.fit(undefined, 40));
+
+    checkHealth();
+  </script>
+</body>
+</html>

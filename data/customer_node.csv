@@ -1,0 +1,9 @@
+customer_id,company_code,customer_account_group,reconciliation_account,company_payment_terms,deletion_indicator,sales_area_count,sales_organizations,distribution_channels,divisions,customer_payment_terms,currencies,incoterms_locations
+310000108,ABCD,Y101,15500010,,False,2,ABCD,"05,RB",99,"Z009,Z001",INR,"Millerborough,Wellsborough"
+310000109,ABCD,Y101,15500010,,False,2,ABCD,"05,RB",99,"Z009,Z001",INR,"Millerborough,Wellsborough"
+320000082,ABCD,Y102,15500020,,True,4,ABCD,"05,10,11,RC",99,Z001,INR,"Lake David,Wellsborough"
+320000083,ABCD,Y102,15500020,,True,4,ABCD,"05,10,11,RC",99,Z001,INR,"Lake David,Wellsborough"
+320000085,ABCD,Y102,15500020,,True,4,ABCD,"05,10,11,RC",99,Z001,INR,"Lake David,Wellsborough"
+320000088,ABCD,Y102,15500020,,True,4,ABCD,"05,10,11,RC",99,Z001,INR,"Lake David,Wellsborough"
+320000107,ABCD,Y102,15500020,Z001,True,4,ABCD,"05,10,11,RC",99,Z001,INR,"Lake David,Wellsborough"
+320000108,ABCD,Y102,15500020,Z001,True,4,ABCD,"05,10,11,RC",99,Z001,INR,"Lake David,Wellsborough"
